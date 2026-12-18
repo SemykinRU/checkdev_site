@@ -15,9 +15,11 @@ import ru.checkdev.site.dto.Role;
 import java.util.ArrayList;
 import ru.checkdev.site.dto.ProfileDTO;
 import ru.checkdev.site.dto.UserInfoDTO;
+import ru.checkdev.site.exception.AuthApiException;
 import ru.checkdev.site.util.RestAuthCall;
 
 import java.util.Map;
+import java.util.Optional;
 
 @Service
 @Slf4j
@@ -27,6 +29,7 @@ public class AuthService {
     private final ServiceUriProvider uriProvider;
     private final RestTemplate authRestTemplate;
     private static final String SERVICE_ID = "auth";
+    private static final String AUTH_API_UNAUTHORIZED_ERROR = "Ошибка авторизации пользователя! %s";
 
     public UserInfoDTO userInfo(String token) throws JsonProcessingException {
         var headers = new HttpHeaders();
@@ -82,5 +85,19 @@ public class AuthService {
         ObjectMapper mapper = new ObjectMapper();
         return mapper.readValue(text, new TypeReference<>() {
         });
+    }
+
+    public Optional<UserInfoDTO> getUserByToken(final String token) throws JsonProcessingException {
+        if (token == null) {
+            return Optional.empty();
+        }
+        final Optional<UserInfoDTO> userInfoDTO;
+        try {
+            userInfoDTO = Optional.ofNullable(userInfo(token));
+        } catch (HttpClientErrorException.Unauthorized e) {
+            log.error(String.format(AUTH_API_UNAUTHORIZED_ERROR, e.getMessage()), e);
+            throw new AuthApiException(String.format(AUTH_API_UNAUTHORIZED_ERROR, e.getMessage()), e);
+        }
+        return userInfoDTO;
     }
 }

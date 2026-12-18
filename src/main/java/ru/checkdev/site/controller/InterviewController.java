@@ -109,16 +109,16 @@ public class InterviewController {
                           HttpServletRequest req) throws JsonProcessingException {
         var token = getToken(req);
         var interview = interviewService.getById(token, interviewId);
-        var userInfo = authService.userInfo(token);
-        var isAuthor = interviewService.isAuthor(userInfo, interview);
+        var userInfo = authService.getUserByToken(token);
+        var isAuthor = userInfo.isPresent() && interviewService.isAuthor(userInfo.get(), interview);
         var wishers = wisherService.getAllWisherDtoByInterviewId(token, String.valueOf(interview.getId()));
-        var isWisher = wisherService.isWisher(userInfo.getId(), interview.getId(), wishers);
+        var isWisher = userInfo.isPresent() && wisherService.isWisher(userInfo.get().getId(), interview.getId(), wishers);
         var statisticMap = wisherService.getInterviewStatistic(wishers);
         var wishersDetail = interviewService.getAllWisherDetail(wishers);
         boolean isDismissed = wisherService.isDismissed(interviewId, wishers);
         var topicLiteDTO = topicsService.getTopicLiteDTOById(interview.getTopicId()).orElse(new TopicLiteDTO());
         topicLiteDTO.setText(StringEscapeUtils.unescapeHtml4(topicLiteDTO.getText()));
-        boolean isUserDismissed = wisherService.isUserDismissed(interviewId, userInfo.getId(), wishers);
+        boolean isUserDismissed =  userInfo.isPresent() && wisherService.isUserDismissed(interviewId, userInfo.get().getId(), wishers);
         var feedbacks = feedbackService.findByInterviewId(interview.getId());
         var feedbackMap = feedbackService.feedbackDTOSToMap(feedbacks);
         model.addAttribute("authService", authService);
@@ -136,9 +136,9 @@ public class InterviewController {
         model.addAttribute("topicLiteDTO", topicLiteDTO);
         model.addAttribute("isUserDismissed", isUserDismissed);
         model.addAttribute("feedbackMap", feedbackMap);
-        if (token != null) {
+        if (token != null && userInfo.isPresent()) {
             model.addAttribute("innerMessages",
-                    notifications.findBotMessageByUserId(token, userInfo.getId()));
+                    notifications.findBotMessageByUserId(token, userInfo.get().getId()));
         }
         RequestResponseTools.addAttrBreadcrumbs(model,
                 "Главная", "/index",
