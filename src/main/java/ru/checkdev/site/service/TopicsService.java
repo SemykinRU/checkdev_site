@@ -8,6 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 import ru.checkdev.site.dto.*;
+import ru.checkdev.site.exceptions.MockApiServiceException;
 import ru.checkdev.site.util.RestAuthCall;
 
 import java.util.*;
@@ -168,9 +169,17 @@ public class TopicsService {
      * @throws JsonProcessingException
      */
     public List<TopicDTO> getTopicsWithCountInterview(int categoryId) throws JsonProcessingException {
-        List<TopicDTO> topicByCategory = getByCategory(categoryId);
-        for (var topic : topicByCategory) {
-            topic.setCountInterview(interviewsService.countNewInterviewsByTopic(topic.getId()));
+        final List<TopicDTO> topicByCategory = getByCategory(categoryId);
+        final List<InterviewDTO> list;
+        try {
+            list = interviewsService.getNewInterviews();
+        } catch (MockApiServiceException e) {
+            topicByCategory.forEach(topicDTO -> topicDTO.setInterviewUnavailable(true));
+            return topicByCategory;
+        }
+        final Map<Integer, Long> countTopicId = interviewsService.getCountTopicIdsByInInterviewDTOs(list);
+        for (final TopicDTO topicDTO : topicByCategory) {
+            topicDTO.setCountInterview(countTopicId.getOrDefault(topicDTO.getId(), 0L));
         }
         return topicByCategory;
     }

@@ -35,13 +35,13 @@
     <section id="practice">
         <div class="cd-section-top"><div><h2>Место для следующего шага</h2><p>Найдите свою тему и собеседника для практики.</p></div><span class="cd-eyebrow">Давайте попробуем ↗</span></div>
         <div class="cd-content-grid">
-            <section class="cd-panel"><div class="cd-panel-head"><h3>Новые собеседования</h3><span class="cd-count" th:text="${#lists.size(new_interviews)}">0</span></div>
+            <section class="cd-panel"><div class="cd-panel-head"><h3>Новые собеседования</h3><span class="cd-count" th:text="${interviewsUnavailable == true ? 'Недоступно' : #lists.size(new_interviews)}">0</span></div>
                 <div class="cd-empty" th:if="${#lists.isEmpty(new_interviews)}"><div class="cd-empty-icon" aria-hidden="true">↔</div><h4 th:text="${interviewsUnavailable == true ? 'Встречи пока недоступны' : 'Новые встречи ещё впереди'}"></h4><p>Пока можно создать аккаунт и подготовиться к первой практике. Собеседования появятся здесь.</p></div>
                 <article class="cd-interview" th:each="interview: ${new_interviews}"><a th:href="@{|/interview/${interview.id}|}" th:text="${interview.title}"></a><p><span th:text="${interview.author}"></span><span th:text="${interview.approximateDate}"></span><span th:text="${'Откликов: ' + interview.countWishers}"></span></p></article>
             </section>
             <section class="cd-panel"><div class="cd-panel-head"><h3>Направления практики</h3><span aria-hidden="true">↗</span></div>
                 <div class="cd-empty" th:if="${#lists.isEmpty(categories)}"><div class="cd-empty-icon" aria-hidden="true">⌘</div><h4 th:text="${categoriesUnavailable == true ? 'Категории пока недоступны' : 'Скоро здесь появятся темы'}"></h4><p>Разные технологии, одна цель — чувствовать себя увереннее на интервью.</p></div>
-                <a class="cd-category" th:each="category: ${categories}" th:href="@{|/topics/${category.id}|}"><div><strong th:text="${category.name}"></strong><small th:text="${'Тем: ' + category.topicsSize + ' · Новых встреч: ' + category.countInterview}"></small></div><span class="cd-category-arrow" aria-hidden="true">↗</span></a>
+                <a class="cd-category" th:each="category: ${categories}" th:href="@{|/topics/${category.id}|}"><div><strong th:text="${category.name}"></strong><small th:text="${'Тем: ' + category.topicsSize + ' · Новых встреч: ' + (category.interviewUnavailable == true ? 'Недоступно' : category.countInterview)}"></small></div><span class="cd-category-arrow" aria-hidden="true">↗</span></a>
             </section>
         </div>
     </section>

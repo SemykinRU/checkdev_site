@@ -15,6 +15,7 @@ import ru.checkdev.site.service.AuthService;
 import ru.checkdev.site.service.CategoriesService;
 import ru.checkdev.site.service.ServiceUriProvider;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.mockito.Mockito.when;
@@ -67,7 +68,7 @@ class CategoryControllerTest {
     @Test
     void whenPostCreateCategoryThenReturnRedirectView() throws Exception {
         var token = "1234";
-        var categoryDTO = new CategoryDTO(0, "name", 1, 1, 1, 1L);
+        var categoryDTO = new CategoryDTO(0, "name", 1, 1, 1, 1L, new ArrayList<>(), false);
         when(categoriesService.create(token, categoryDTO)).thenReturn(categoryDTO);
         mockMvc.perform(post("/category/")
                         .requestAttr("category", categoryDTO)
@@ -105,7 +106,7 @@ class CategoryControllerTest {
     @Test
     void whenPostUpdateCategoryThenReturnRedirectCategories() throws Exception {
         var token = "1234";
-        var categoryDTO = new CategoryDTO(1, "name", 1, 1, 1, 1L);
+        var categoryDTO = new CategoryDTO(1, "name", 1, 1, 1, 1L, new  ArrayList<>(), false);
         mockMvc.perform(post("/category/update")
                         .sessionAttr("token", token)
                         .requestAttr("category", categoryDTO))

@@ -11,11 +11,12 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Service;
 import ru.checkdev.site.dto.FilterRequestParams;
 import ru.checkdev.site.dto.InterviewDTO;
+import ru.checkdev.site.exceptions.MockApiServiceException;
 import ru.checkdev.site.util.RestAuthCall;
 import ru.checkdev.site.util.RestPageImpl;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 @AllArgsConstructor
@@ -26,6 +27,7 @@ public class InterviewsService {
     private final ServiceUriProvider uriProvider;
     private static final String SERVICE_ID = "mock";
     private static final String DIRECT = "/interviews/";
+    private static final String MOCK_API_NOT_AVAILABLE = "MOCK API is not available, error: %s";
 
     public Page<InterviewDTO> getAll(String token, int page, int size)
             throws JsonProcessingException {
@@ -117,7 +119,7 @@ public class InterviewsService {
      * @return List<Interview>
      */
     public List<InterviewDTO> getNewInterviews() {
-        List<InterviewDTO> result = new ArrayList<>();
+        List<InterviewDTO> result;
         String url = String.format("%s%sinterviewStatusNew", uriProvider.getUri(SERVICE_ID), DIRECT);
         ObjectMapper mapper = new ObjectMapper();
         try {
@@ -125,21 +127,17 @@ public class InterviewsService {
             result = mapper.readValue(jsonText, new TypeReference<>() {
             });
         } catch (Exception e) {
-            log.error("MOCK API is not available, error: {}", e.getMessage());
+            log.error(String.format(MOCK_API_NOT_AVAILABLE, e.getMessage()));
+            throw new MockApiServiceException(String.format(MOCK_API_NOT_AVAILABLE, e.getMessage()));
         }
         return result;
     }
 
-    /**
-     * Метод выполняет подсчет количества интервью по topicId
-     *
-     * @param topicId topicId
-     * @return количество интервью по topicId
-     */
-    public Long countNewInterviewsByTopic(int topicId) {
-        List<InterviewDTO> list = getNewInterviews();
-        return list.stream().map(InterviewDTO::getTopicId)
-                .filter(integer -> integer.equals(topicId)).count();
+    public Map<Integer, Long> getCountTopicIdsByInInterviewDTOs (final List<InterviewDTO> interviewDTOs) {
+        if (interviewDTOs == null) {
+            return new HashMap<>();
+        }
+        return interviewDTOs.stream().collect(Collectors.groupingBy(InterviewDTO::getTopicId, Collectors.counting()));
     }
 
     public Page<InterviewDTO> getAllWithFilters(

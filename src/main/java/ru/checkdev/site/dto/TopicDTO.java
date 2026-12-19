@@ -15,4 +15,5 @@ public class TopicDTO {
     private CategoryDTO category;
     private int position;
     private Long countInterview;
+    private Boolean interviewUnavailable;
 }

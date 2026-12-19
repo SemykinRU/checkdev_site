@@ -105,7 +105,7 @@
                     </td>
                     <td>
                         <span class="badge bg-success"
-                              th:text="'Новых:' + ${category.countInterview}"></span>
+                              th:text="'Новых:' + ${category.interviewUnavailable == true ? 'Недоступно' : category.countInterview}"></span>
                     </td>
                     <td th:if="${userDTO != null}">
                         <a class="text-decoration-none text-dark"

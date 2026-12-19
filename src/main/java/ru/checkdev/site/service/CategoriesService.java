@@ -8,11 +8,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import ru.checkdev.site.domain.Category;
 import ru.checkdev.site.dto.CategoryDTO;
+import ru.checkdev.site.dto.InterviewDTO;
 import ru.checkdev.site.dto.TopicIdNameDTO;
+import ru.checkdev.site.exceptions.MockApiServiceException;
 import ru.checkdev.site.util.RestAuthCall;
 
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -67,22 +68,22 @@ public class CategoriesService {
 
     public List<CategoryDTO> getAllWithTopics() throws JsonProcessingException {
         var categoriesDTO = getAll();
-        for (var categoryDTO : categoriesDTO) {
-            var listTopicId = getAllWithTopicsCount(categoryDTO);
-            var count = countInterview(listTopicId);
-            categoryDTO.setCountInterview(count);
-        }
+        setCountInterview(categoriesDTO);
         return categoriesDTO;
     }
 
     public List<CategoryDTO> getMostPopular() throws JsonProcessingException {
         var categoriesDTO = getPopularFromDesc();
+        setCountInterview(categoriesDTO);
+        return categoriesDTO;
+    }
+
+    private void setCountInterview(List<CategoryDTO> categoriesDTO) throws JsonProcessingException {
         for (var categoryDTO : categoriesDTO) {
             var listTopicId = getAllWithTopicsCount(categoryDTO);
-            var count = countInterview(listTopicId);
-            categoryDTO.setCountInterview(count);
+            categoryDTO.setTopicsIds(listTopicId);
         }
-        return categoriesDTO;
+        countInterview(categoriesDTO);
     }
 
     public String getNameById(List<CategoryDTO> list, int id) {
@@ -111,20 +112,24 @@ public class CategoriesService {
     }
 
     /**
-     * Метод находит количество интервью для List TopicId
-     *
-     * @param intListTopic intListTopic
-     * @return количество интервью для List TopicId
+     * Метод находит количество интервью для List categoriesDTO
      */
-    public Long countInterview(List<Integer> intListTopic) {
-        var listInterview = interviewsService.getNewInterviews();
-        long countInt = 0L;
-        for (var interview : listInterview) {
-            if (intListTopic.contains(interview.getTopicId())) {
-                countInt++;
-            }
+    public void countInterview(final List<CategoryDTO> categoriesDTO) {
+        List<InterviewDTO> listInterview;
+        try {
+            listInterview = interviewsService.getNewInterviews();
+        } catch (MockApiServiceException e) {
+            categoriesDTO.forEach(categoryDTO -> categoryDTO.setInterviewUnavailable(true));
+            return;
         }
-        return countInt;
+        final Map<Integer, Long> countTopicId = interviewsService.getCountTopicIdsByInInterviewDTOs(listInterview);
+        for (CategoryDTO categoryDTO : categoriesDTO) {
+            long count = 0;
+            for (Integer topicsId : categoryDTO.getTopicsIds()) {
+                count += countTopicId.getOrDefault(topicsId, 0L);
+            }
+            categoryDTO.setCountInterview(count);
+        }
     }
 
     /**
