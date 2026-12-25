@@ -4,7 +4,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.AllArgsConstructor;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpHeaders;
@@ -19,15 +21,25 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
-@AllArgsConstructor
 @Slf4j
 public class InterviewsService {
 
     private final WisherService wisherService;
     private final ServiceUriProvider uriProvider;
+    private final CircuitBreaker mockCounters;
+    private final ObjectMapper objectMapper;
     private static final String SERVICE_ID = "mock";
     private static final String DIRECT = "/interviews/";
     private static final String MOCK_API_NOT_AVAILABLE = "MOCK API is not available, error: %s";
+    private static final String CIRCUIT_BREAKER_IS_OPEN_ERROR_S =  "Circuit breaker is open, error: %s";
+
+    public InterviewsService(final WisherService wisherService, final ServiceUriProvider uriProvider,
+                             final CircuitBreakerRegistry registry, final ObjectMapper objectMapper) {
+        this.wisherService = wisherService;
+        this.uriProvider = uriProvider;
+        this.mockCounters = registry.circuitBreaker("mockCounters");
+        this.objectMapper = objectMapper;
+    }
 
     public Page<InterviewDTO> getAll(String token, int page, int size)
             throws JsonProcessingException {
@@ -119,18 +131,20 @@ public class InterviewsService {
      * @return List<Interview>
      */
     public List<InterviewDTO> getNewInterviews() {
-        List<InterviewDTO> result;
-        String url = String.format("%s%sinterviewStatusNew", uriProvider.getUri(SERVICE_ID), DIRECT);
-        ObjectMapper mapper = new ObjectMapper();
+        final String url = uriProvider.getUri(SERVICE_ID) + DIRECT + "interviewStatusNew";
         try {
-            String jsonText = new RestAuthCall(url).get();
-            result = mapper.readValue(jsonText, new TypeReference<>() {
-            });
+            String jsonText = mockCounters.executeSupplier(() -> new RestAuthCall(url).get());
+            return objectMapper.readValue(jsonText, new TypeReference<>() {});
+        } catch (CallNotPermittedException ex) {
+            throw handleException(CIRCUIT_BREAKER_IS_OPEN_ERROR_S, ex);
         } catch (Exception e) {
-            log.error(String.format(MOCK_API_NOT_AVAILABLE, e.getMessage()));
-            throw new MockApiServiceException(String.format(MOCK_API_NOT_AVAILABLE, e.getMessage()));
+            throw handleException(MOCK_API_NOT_AVAILABLE, e);
         }
-        return result;
+    }
+
+    private MockApiServiceException handleException(final String message, final Exception ex) {
+        log.error(String.format(message, ex.getMessage()), ex);
+        return new MockApiServiceException(String.format(message, ex.getMessage()), ex);
     }
 
     public Map<Integer, Long> getCountTopicIdsByInInterviewDTOs (final List<InterviewDTO> interviewDTOs) {
